@@ -401,7 +401,7 @@ class ConrrecionAcabadoController extends Controller
         try {
             $conn = $this->firebird->getProductionConnection();
 
-            if ($bloqueo = $this->validarEstatus($conn, $clave)) {
+            if ($bloqueo = $this->validarEstatus($conn, $clave, [3, 4])) {
                 $this->dbg('⛔ ELIMINAR bloqueado por validarEstatus', [
                     'clave' => $clave,
                     'http' => $bloqueo->getStatusCode(),
@@ -481,54 +481,60 @@ class ConrrecionAcabadoController extends Controller
         return $r ? (int) ((array) $r)['ESTATUS'] : null;
     }
 
-    private function validarEstatus($connection, int $clave): ?JsonResponse
+
+    private function validarEstatus($connection, int $clave, array $estatusPermitidos = [self::ESTATUS_EDITABLE]): ?JsonResponse
     {
         $psd = $connection->selectOne(
             'SELECT CVE_ENC, ESTATUS FROM PSDTABPZAS WHERE CLAVE = ?',
             [$clave]
         );
-        if (! $psd) {
+    
+        if (!$psd) {
             $this->dbg('⚠️ validarEstatus: rollo no encontrado', ['clave' => $clave], 'warning');
-
-            return response()->json(['ok' => false, 'motivo' => 'rollo_no_encontrado'], 404);
+    
+            return response()->json([
+                'ok' => false,
+                'motivo' => 'rollo_no_encontrado'
+            ], 404);
         }
-
+    
         $psd = (array) $psd;
-
-        // NUEVO: rollo ya eliminado
+    
+        // Rollo ya eliminado
         if ($psd['ESTATUS'] !== null && (int) $psd['ESTATUS'] === 0) {
-            $this->dbg('⚠️ validarEstatus: rollo ya eliminado', ['clave' => $clave, 'psd' => $psd], 'warning');
-
             return response()->json([
                 'ok' => false,
                 'motivo' => 'rollo_eliminado',
                 'error' => 'El rollo ya fue eliminado',
             ], 409);
         }
-
+    
         $enc = $this->encabezado($connection, $psd['CVE_ENC']);
         $estatus = $this->estatusOrden($connection, $enc['OE_ID'] ?? null);
-
+    
         $this->dbg('🔍 validarEstatus', [
             'clave' => $clave,
             'psd_estatus' => $psd['ESTATUS'],
-            'cve_enc' => $psd['CVE_ENC'] ?? null,
-            'oe_id' => $enc['OE_ID'] ?? null,
             'oe_estatus' => $estatus,
-            'estatus_requerido' => self::ESTATUS_EDITABLE,
+            'estatus_permitidos' => $estatusPermitidos,
         ]);
-
-        if ($estatus !== self::ESTATUS_EDITABLE) {
+    
+        if (!in_array($estatus, $estatusPermitidos, true)) {
+            $permitidos = implode(' o ', $estatusPermitidos);
+    
             return response()->json([
                 'ok' => false,
                 'motivo' => 'estatus_no_permitido',
                 'estatus' => $estatus,
-                'error' => 'La orden tiene estatus '.($estatus ?? 'desconocido').' y no se puede modificar (debe ser 3)',
+                'estatus_permitidos' => $estatusPermitidos,
+                'error' => "La orden tiene estatus " . ($estatus ?? 'desconocido') .
+                    " y esta operación no está permitida (estatus permitidos: {$permitidos})",
             ], 409);
         }
-
+    
         return null;
     }
+    
 
     /** Varias piezas de una OP, toda la OP, o varios IDs. */
     public function lote(Request $request)
@@ -847,7 +853,7 @@ class ConrrecionAcabadoController extends Controller
 
                 try {
                     // mismas reglas que eliminar(): existe, no eliminado, orden en estatus 3
-                    if ($bloqueo = $this->validarEstatus($conn, $clave)) {
+                    if ($bloqueo = $this->validarEstatus($conn, $clave, [3, 4])) {
                         $d = $bloqueo->getData(true);
                         $this->dbg('⛔ ELIMINAR_LOTE item bloqueado', ['rollo' => $id, 'respuesta' => $d], 'warning');
 
