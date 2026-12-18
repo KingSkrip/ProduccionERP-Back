@@ -15,7 +15,7 @@ class ConrrecionAcabadoController extends Controller
 {
     protected FirebirdConnectionService $firebird;
 
-    private const ESTATUS_EDITABLE = 3;
+    private const ESTATUS_EDITABLE = [3, 4];
 
     private const MAX_LOTE = 300;      // piezas/ids por petición
 
@@ -401,7 +401,7 @@ class ConrrecionAcabadoController extends Controller
         try {
             $conn = $this->firebird->getProductionConnection();
 
-            if ($bloqueo = $this->validarEstatus($conn, $clave, [3, 4])) {
+            if ($bloqueo = $this->validarEstatus($conn, $clave, self::ESTATUS_EDITABLE)) {
                 $this->dbg('⛔ ELIMINAR bloqueado por validarEstatus', [
                     'clave' => $clave,
                     'http' => $bloqueo->getStatusCode(),
@@ -482,7 +482,7 @@ class ConrrecionAcabadoController extends Controller
     }
 
 
-    private function validarEstatus($connection, int $clave, array $estatusPermitidos = [self::ESTATUS_EDITABLE]): ?JsonResponse
+    private function validarEstatus($connection, int $clave, array $estatusPermitidos = self::ESTATUS_EDITABLE): ?JsonResponse
     {
         $psd = $connection->selectOne(
             'SELECT CVE_ENC, ESTATUS FROM PSDTABPZAS WHERE CLAVE = ?',
@@ -853,7 +853,7 @@ class ConrrecionAcabadoController extends Controller
 
                 try {
                     // mismas reglas que eliminar(): existe, no eliminado, orden en estatus 3
-                    if ($bloqueo = $this->validarEstatus($conn, $clave, [3, 4])) {
+                    if ($bloqueo = $this->validarEstatus($conn, $clave, self::ESTATUS_EDITABLE)) {
                         $d = $bloqueo->getData(true);
                         $this->dbg('⛔ ELIMINAR_LOTE item bloqueado', ['rollo' => $id, 'respuesta' => $d], 'warning');
 
