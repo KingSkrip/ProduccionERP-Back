@@ -15,8 +15,8 @@ class ConrrecionAcabadoController extends Controller
 {
     protected FirebirdConnectionService $firebird;
 
-    private const ESTATUS_EDITABLE = [3, 4];       // eliminar
-    private const ESTATUS_EDITAR_PIEZA = [3];      // editar
+// Estatus permitidos para editar Y eliminar un rollo
+private const ESTATUS_EDITABLE = [3, 4];
 
     private const MAX_LOTE = 300;      // piezas/ids por petición
 
@@ -402,7 +402,7 @@ class ConrrecionAcabadoController extends Controller
         try {
             $conn = $this->firebird->getProductionConnection();
 
-            if ($bloqueo = $this->validarEstatus($conn, $clave, self::ESTATUS_EDITAR_PIEZA)) {
+            if ($bloqueo = $this->validarEstatus($conn, $clave, self::ESTATUS_EDITABLE)) {
                 $this->dbg('⛔ ELIMINAR bloqueado por validarEstatus', [
                     'clave' => $clave,
                     'http' => $bloqueo->getStatusCode(),
